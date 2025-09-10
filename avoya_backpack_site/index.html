@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avoya Backpack Challenge 2024 — Gallery & Voting</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Avoya Backpack Challenge 2024</h1>
+  <div class="sub">Top Producer adventures. Click a card to enlarge. Vote using the button on any entry.</div>
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Search captions, locations, tags...">
+    <select id="region">
+      <option value="">All regions</option>
+      <option>usa</option>
+      <option>europe</option>
+      <option>caribbean</option>
+      <option>asia</option>
+      <option>underwater</option>
+    </select>
+    <select id="theme">
+      <option value="">All themes</option>
+      <option>landmark</option>
+      <option>national-park</option>
+      <option>wildlife</option>
+      <option>resort</option>
+      <option>cruise</option>
+      <option>airport</option>
+      <option>aviation</option>
+      <option>family</option>
+      <option>food-drink</option>
+      <option>scenery</option>
+      <option>coffee</option>
+    </select>
+    <button id="shuffle" class="secondary">Shuffle</button>
+  </div>
+</header>
+
+<main class="grid" id="grid"></main>
+
+<footer>
+  Built as a static site. Voting opens an email pre-filled with the entry ID. One vote per colleague, integrity honor system.
+</footer>
+
+<div class="modal" id="modal">
+  <div class="panel">
+    <img id="mImg" alt="">
+    <div class="meta">
+      <div id="mTitle" class="title"></div>
+      <div id="mLoc" class="loc"></div>
+      <div id="mTags" class="tags"></div>
+      <div class="actions">
+        <button id="mVote">Vote for this</button>
+        <button id="mCopy" class="copy">Copy share link</button>
+        <button id="mClose" class="secondary">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>const VOTE_EMAIL = "daniel.dobrott@avoyatravel.com";</script>
+<script src="data.js"></script>
+<script>
+const entries = window.AVOYA_ENTRIES || [];
+const grid = document.getElementById('grid');
+const q = document.getElementById('q');
+const region = document.getElementById('region');
+const theme = document.getElementById('theme');
+const shuffleBtn = document.getElementById('shuffle');
+
+function normalize(s){return (s||'').toLowerCase();}
+function match(e) {
+  const text = [e.id, e.caption, e.location, ...(e.tags||[])].join(' ').toLowerCase();
+  const qq = normalize(q.value);
+  const okQ = !qq || text.includes(qq);
+  const okRegion = !region.value || (e.tags||[]).includes(region.value);
+  const okTheme = !theme.value || (e.tags||[]).includes(theme.value);
+  return okQ && okRegion && okTheme;
+}
+
+function card(e) {
+  const div = document.createElement('div');
+  div.className = 'card';
+  div.innerHTML = `
+    <img src="${e.img}" alt="${e.caption}">
+    <div class="meta">
+      <div class="title">${e.id} — ${e.caption}</div>
+      <div class="loc">${e.location||''}</div>
+      <div class="tags">${(e.tags||[]).map(t=>`<span class='tag'>#${t}</span>`).join('')}</div>
+      <div class="actions">
+        <button data-id="${e.id}" class="vote">Vote</button>
+        <button data-id="${e.id}" class="secondary open">Open</button>
+      </div>
+    </div>`;
+  div.querySelector('.vote').onclick = () => vote(e);
+  div.querySelector('.open').onclick = () => openModal(e);
+  div.querySelector('img').onclick = () => openModal(e);
+  return div;
+}
+
+function render() {
+  grid.innerHTML = '';
+  entries.filter(match).forEach(e => grid.appendChild(card(e)));
+}
+
+function shuffleInPlace(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}}
+
+function vote(e) {
+  const subj = encodeURIComponent(`Avoya Backpack Vote — ${e.id}`);
+  const body = encodeURIComponent(`My vote: ${e.id}\n\nCaption: ${e.caption}\nLocation: ${e.location||''}`);
+  window.location.href = `mailto:${VOTE_EMAIL}?subject=${subj}&body=${body}`;
+}
+
+const modal = document.getElementById('modal');
+const mImg = document.getElementById('mImg');
+const mTitle = document.getElementById('mTitle');
+const mLoc = document.getElementById('mLoc');
+const mTags = document.getElementById('mTags');
+const mVote = document.getElementById('mVote');
+const mCopy = document.getElementById('mCopy');
+const mClose = document.getElementById('mClose');
+
+function openModal(e) {
+  mImg.src = e.img;
+  mImg.alt = e.caption;
+  mTitle.textContent = `${e.id} — ${e.caption}`;
+  mLoc.textContent = e.location||'';
+  mTags.innerHTML = (e.tags||[]).map(t=>`<span class='tag'>#${t}</span>`).join('');
+  mVote.onclick = () => vote(e);
+  mCopy.onclick = async () => {
+    const url = window.location.href.split('#')[0] + '#'+ e.id;
+    await navigator.clipboard.writeText(url);
+    mCopy.textContent = 'Link copied';
+    setTimeout(()=> mCopy.textContent = 'Copy share link', 1200);
+  };
+  modal.classList.add('open');
+  location.hash = e.id;
+}
+
+mClose.onclick = () => modal.classList.remove('open');
+modal.onclick = (ev) => { if(ev.target === modal) modal.classList.remove('open'); };
+
+window.onhashchange = () => {
+  const id = location.hash.replace('#','');
+  const e = entries.find(x=>x.id===id);
+  if(e) openModal(e);
+};
+
+q.oninput = region.onchange = theme.onchange = render;
+shuffleBtn.onclick = () => { shuffleInPlace(entries); render(); };
+
+shuffleInPlace(entries);
+render();
+</script>
+</body>
+</html>
